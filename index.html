@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EPL Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@latest/dist/web/static/pretendard.css">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#f5f1eb;--card:#ffffff;--ink:#1c1916;--ink-soft:#5a524a;--ink-mute:#9a928a;--border:#e5ddd0;--accent:#2E5266;--terra:#c66e3d;--green:#5b8a5c;--yellow:#d4a23c;--red:#c45a4a;--blue:#5b8aad;--shadow:0 1px 4px rgba(0,0,0,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Pretendard',sans-serif;font-size:14px;line-height:1.5}
+
+/* Layout */
+.app{display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--accent);color:#fff;padding:20px 0;flex-shrink:0;display:flex;flex-direction:column}
+.sidebar-brand{padding:0 20px 20px;border-bottom:1px solid rgba(255,255,255,.15)}
+.sidebar-brand h1{font-family:'Gowun Batang',serif;font-size:20px;font-weight:700}
+.sidebar-brand p{font-size:10px;opacity:.6;margin-top:2px;letter-spacing:.05em}
+.nav{flex:1;padding:16px 0}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;font-size:13px;font-weight:500;cursor:pointer;transition:all .12s;border-left:3px solid transparent}
+.nav-item:hover{background:rgba(255,255,255,.08)}
+.nav-item.active{background:rgba(255,255,255,.12);border-left-color:var(--terra)}
+.nav-icon{font-size:16px;width:20px;text-align:center}
+.sidebar-footer{padding:16px 20px;font-size:10px;opacity:.4;border-top:1px solid rgba(255,255,255,.1)}
+
+.main{flex:1;overflow-y:auto;padding:24px 28px}
+.page-title{font-family:'Gowun Batang',serif;font-size:24px;font-weight:700;margin-bottom:20px}
+
+/* Stats row */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;box-shadow:var(--shadow)}
+.stat-label{font-size:11px;color:var(--ink-mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.stat-value{font-size:32px;font-weight:800;letter-spacing:-.02em}
+.stat-sub{font-size:11px;color:var(--ink-mute);margin-top:4px}
+.stat-card.accent .stat-value{color:var(--accent)}
+.stat-card.terra .stat-value{color:var(--terra)}
+.stat-card.green .stat-value{color:var(--green)}
+.stat-card.blue .stat-value{color:var(--blue)}
+
+/* Card */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;box-shadow:var(--shadow);margin-bottom:20px}
+.card-title{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+
+/* Table */
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:600;color:var(--ink-mute);text-transform:uppercase;letter-spacing:.06em;padding:8px 12px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
+tr:hover{background:rgba(0,0,0,.02)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
+.badge-green{background:#e8f5e9;color:var(--green)}
+.badge-yellow{background:#fff8e1;color:#b8860b}
+.badge-red{background:#fde8e8;color:var(--red)}
+.badge-blue{background:#e3f2fd;color:var(--blue)}
+
+/* Form */
+.form-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:11px;font-weight:600;color:var(--ink-mute)}
+.form-group input,.form-group select{padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;outline:none}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+
+.btn{padding:8px 18px;border:none;border-radius:6px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:all .12s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{opacity:.85}
+.btn-terra{background:var(--terra);color:#fff}
+.btn-sm{padding:5px 12px;font-size:11px}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--ink-soft)}.btn-outline:hover{background:var(--bg)}
+.btn-danger{background:var(--red);color:#fff;font-size:11px;padding:4px 10px}
+
+/* Schedule */
+.schedule-grid{display:grid;grid-template-columns:60px repeat(5,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.schedule-cell{background:var(--card);padding:8px;font-size:11px;min-height:48px}
+.schedule-header{background:var(--accent);color:#fff;font-weight:700;text-align:center;padding:10px 8px;font-size:11px}
+.schedule-time{background:#f8f4ee;font-weight:600;color:var(--ink-mute);display:flex;align-items:center;justify-content:center;font-size:10px}
+.schedule-class{background:var(--accent);color:#fff;border-radius:4px;padding:4px 6px;font-size:10px;font-weight:600;margin-bottom:2px}
+
+/* Attendance */
+.att-grid{display:flex;gap:4px;flex-wrap:wrap}
+.att-dot{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;cursor:pointer}
+.att-present{background:#e8f5e9;color:var(--green)}
+.att-absent{background:#fde8e8;color:var(--red)}
+.att-late{background:#fff8e1;color:#b8860b}
+.att-none{background:var(--bg);color:var(--ink-mute);border:1px dashed var(--border)}
+
+/* Pages */
+.page{display:none}.page.active{display:block}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--ink);color:#fff;padding:10px 24px;border-radius:8px;font-size:12px;font-weight:600;z-index:9999;transition:transform .3s;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Mobile */
+@media(max-width:768px){
+  .sidebar{width:60px}.sidebar-brand h1,.sidebar-brand p,.nav-item span:not(.nav-icon),.sidebar-footer{display:none}
+  .nav-item{justify-content:center;padding:12px 0}.nav-icon{font-size:20px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .schedule-grid{grid-template-columns:40px repeat(5,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-brand">
+    <h1>EPL</h1>
+    <p>Academy Dashboard</p>
+  </div>
+  <div class="nav">
+    <div class="nav-item active" onclick="goPage('dashboard')"><span class="nav-icon">📊</span><span>대시보드</span></div>
+    <div class="nav-item" onclick="goPage('students')"><span class="nav-icon">👥</span><span>학생 관리</span></div>
+    <div class="nav-item" onclick="goPage('classes')"><span class="nav-icon">📚</span><span>수업 관리</span></div>
+    <div class="nav-item" onclick="goPage('attendance')"><span class="nav-icon">✅</span><span>출결 관리</span></div>
+    <div class="nav-item" onclick="goPage('schedule')"><span class="nav-icon">📅</span><span>시간표</span></div>
+    <div class="nav-item" onclick="goPage('notices')"><span class="nav-icon">📢</span><span>공지/알림</span></div>
+  </div>
+  <div class="sidebar-footer">EPL 영어학원<br>동백영어도서관</div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Dashboard -->
+  <div class="page active" id="pg-dashboard">
+    <h2 class="page-title">대시보드</h2>
+    <div class="stats">
+      <div class="stat-card accent"><div class="stat-label">전체 학생</div><div class="stat-value" id="st-total">0</div><div class="stat-sub">명 등록</div></div>
+      <div class="stat-card green"><div class="stat-label">오늘 출석</div><div class="stat-value" id="st-attend">0</div><div class="stat-sub">명 출석</div></div>
+      <div class="stat-card terra"><div class="stat-label">운영 반</div><div class="stat-value" id="st-classes">0</div><div class="stat-sub">개 반</div></div>
+      <div class="stat-card blue"><div class="stat-label">이번 달 수업</div><div class="stat-value" id="st-lessons">0</div><div class="stat-sub">회 진행</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="card">
+        <div class="card-title">최근 등록 학생</div>
+        <table><thead><tr><th>이름</th><th>반</th><th>등록일</th></tr></thead><tbody id="recent-students"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="card-title">오늘 수업</div>
+        <div id="today-classes" style="font-size:13px;color:var(--ink-soft)">로딩 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Students -->
+  <div class="page" id="pg-students">
+    <h2 class="page-title">학생 관리</h2>
+    <div class="card">
+      <div class="card-title">학생 등록<button class="btn btn-primary btn-sm" onclick="toggleAddStudent()">+ 새 학생</button></div>
+      <div id="add-student-form" style="display:none;margin-bottom:16px">
+        <div class="form-row">
+          <div class="form-group"><label>이름</label><input id="s-name" placeholder="홍길동"></div>
+          <div class="form-group"><label>반</label><select id="s-class"><option>A반</option><option>B반</option><option>C반</option><option>D반</option><option>E반</option></select></div>
+          <div class="form-group"><label>연락처</label><input id="s-phone" placeholder="010-0000-0000"></div>
+          <div class="form-group"><label>레벨</label><select id="s-level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
+          <div class="form-group" style="justify-content:flex-end"><button class="btn btn-primary" onclick="addStudent()">등록</button></div>
+        </div>
+      </div>
+      <input id="s-search" placeholder="🔍 학생 검색..." style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:6px;margin-bottom:12px;font-family:inherit;font-size:13px;outline:none" oninput="renderStudents()">
+      <table><thead><tr><th>이름</th><th>반</th><th>레벨</th><th>연락처</th><th>등록일</th><th>관리</th></tr></thead><tbody id="student-list"></tbody></table>
+    </div>
+  </div>
+
+  <!-- Classes -->
+  <div class="page" id="pg-classes">
+    <h2 class="page-title">수업 관리</h2>
+    <div class="card">
+      <div class="card-title">반 목록<button class="btn btn-primary btn-sm" onclick="toggleAddClass()">+ 반 추가</button></div>
+      <div id="add-class-form" style="display:none;margin-bottom:16px">
+        <div class="form-row">
+          <div class="form-group"><label>반 이름</label><input id="c-name" placeholder="F반"></div>
+          <div class="form-group"><label>수업 시간</label><input id="c-time" placeholder="월수금 15:00"></div>
+          <div class="form-group"><label>담당 강사</label><input id="c-teacher" placeholder="Sandy"></div>
+          <div class="form-group" style="justify-content:flex-end"><button class="btn btn-primary" onclick="addClass()">추가</button></div>
+        </div>
+      </div>
+      <table><thead><tr><th>반</th><th>수업 시간</th><th>강사</th><th>학생 수</th><th>관리</th></tr></thead><tbody id="class-list"></tbody></table>
+    </div>
+  </div>
+
+  <!-- Attendance -->
+  <div class="page" id="pg-attendance">
+    <h2 class="page-title">출결 관리</h2>
+    <div class="card">
+      <div class="card-title">
+        <span>출석 체크</span>
+        <div class="form-row" style="margin:0">
+          <select id="att-class" onchange="renderAttendance()" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px"></select>
+          <input type="date" id="att-date" onchange="renderAttendance()" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px">
+        </div>
+      </div>
+      <table><thead><tr><th>이름</th><th>출석</th><th>상태</th></tr></thead><tbody id="att-list"></tbody></table>
+      <button class="btn btn-primary" onclick="saveAttendance()" style="margin-top:12px">출석 저장</button>
+    </div>
+  </div>
+
+  <!-- Schedule -->
+  <div class="page" id="pg-schedule">
+    <h2 class="page-title">주간 시간표</h2>
+    <div class="card" style="overflow-x:auto">
+      <div class="schedule-grid" id="schedule-grid"></div>
+    </div>
+  </div>
+
+  <!-- Notices -->
+  <div class="page" id="pg-notices">
+    <h2 class="page-title">공지 / 알림</h2>
+    <div class="card">
+      <div class="card-title">공지 작성</div>
+      <div class="form-row">
+        <div class="form-group" style="flex:1"><label>제목</label><input id="n-title" placeholder="공지 제목" style="width:100%"></div>
+      </div>
+      <div class="form-group"><label>내용</label><textarea id="n-body" rows="4" placeholder="공지 내용..." style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;resize:vertical"></textarea></div>
+      <button class="btn btn-primary" onclick="addNotice()" style="margin-top:8px">공지 등록</button>
+    </div>
+    <div class="card">
+      <div class="card-title">공지 목록</div>
+      <div id="notice-list"></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Firebase
+firebase.initializeApp({
+  apiKey:"AIzaSyBcS3nx8XMnpKqRjK6po58qUNuuA91FOT8",
+  authDomain:"epl-structures.firebaseapp.com",
+  databaseURL:"https://epl-structures-default-rtdb.firebaseio.com",
+  projectId:"epl-structures",
+  storageBucket:"epl-structures.firebasestorage.app",
+  messagingSenderId:"431949859698",
+  appId:"1:431949859698:web:e0a20f808db2e248352beb"
+});
+const db = firebase.database();
+const DB = 'dashboard';
+
+function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800)}
+
+// Navigation
+function goPage(p){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.getElementById('pg-'+p).classList.add('active');
+  event.target.closest('.nav-item').classList.add('active');
+  if(p==='students')renderStudents();
+  if(p==='classes')renderClasses();
+  if(p==='attendance')initAttendance();
+  if(p==='schedule')renderSchedule();
+  if(p==='notices')renderNotices();
+  if(p==='dashboard')renderDashboard();
+}
+
+// ═══ STUDENTS ═══
+function toggleAddStudent(){const f=document.getElementById('add-student-form');f.style.display=f.style.display==='none'?'block':'none'}
+
+async function addStudent(){
+  const name=document.getElementById('s-name').value.trim();
+  if(!name){toast('이름을 입력해주세요');return}
+  const data={
+    name,
+    class:document.getElementById('s-class').value,
+    phone:document.getElementById('s-phone').value.trim(),
+    level:document.getElementById('s-level').value,
+    createdAt:new Date().toISOString()
+  };
+  await db.ref(DB+'/students').push(data);
+  document.getElementById('s-name').value='';
+  document.getElementById('s-phone').value='';
+  toast(name+' 등록 완료');
+  renderStudents();
+}
+
+async function renderStudents(){
+  const snap=await db.ref(DB+'/students').once('value');
+  const data=snap.val()||{};
+  const search=(document.getElementById('s-search')?.value||'').toLowerCase();
+  const list=Object.entries(data).filter(([k,v])=>!search||v.name.toLowerCase().includes(search)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ko'));
+
+  document.getElementById('student-list').innerHTML=list.map(([k,v])=>{
+    const d=v.createdAt?new Date(v.createdAt).toLocaleDateString('ko-KR'):'—';
+    const lvBadge=v.level==='Advanced'?'badge-blue':v.level==='Intermediate'?'badge-yellow':'badge-green';
+    return `<tr><td><strong>${v.name}</strong></td><td>${v.class||'—'}</td><td><span class="badge ${lvBadge}">${v.level||'—'}</span></td><td>${v.phone||'—'}</td><td>${d}</td><td><button class="btn btn-danger" onclick="delStudent('${k}','${v.name}')">삭제</button></td></tr>`;
+  }).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--ink-mute)">학생이 없습니다</td></tr>';
+}
+
+async function delStudent(key,name){if(!confirm(name+' 삭제?'))return;await db.ref(DB+'/students/'+key).remove();toast('삭제됨');renderStudents()}
+
+// ═══ CLASSES ═══
+function toggleAddClass(){const f=document.getElementById('add-class-form');f.style.display=f.style.display==='none'?'block':'none'}
+
+async function addClass(){
+  const name=document.getElementById('c-name').value.trim();
+  if(!name){toast('반 이름을 입력해주세요');return}
+  await db.ref(DB+'/classes').push({
+    name,
+    time:document.getElementById('c-time').value.trim(),
+    teacher:document.getElementById('c-teacher').value.trim(),
+    createdAt:new Date().toISOString()
+  });
+  document.getElementById('c-name').value='';
+  toast(name+' 추가 완료');
+  renderClasses();
+}
+
+async function renderClasses(){
+  const snap=await db.ref(DB+'/classes').once('value');
+  const classes=snap.val()||{};
+  const stuSnap=await db.ref(DB+'/students').once('value');
+  const students=stuSnap.val()||{};
+
+  document.getElementById('class-list').innerHTML=Object.entries(classes).map(([k,v])=>{
+    const count=Object.values(students).filter(s=>s.class===v.name).length;
+    return `<tr><td><strong>${v.name}</strong></td><td>${v.time||'—'}</td><td>${v.teacher||'—'}</td><td>${count}명</td><td><button class="btn btn-danger" onclick="delClass('${k}','${v.name}')">삭제</button></td></tr>`;
+  }).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--ink-mute)">반이 없습니다</td></tr>';
+}
+
+async function delClass(key,name){if(!confirm(name+' 삭제?'))return;await db.ref(DB+'/classes/'+key).remove();toast('삭제됨');renderClasses()}
+
+// ═══ ATTENDANCE ═══
+async function initAttendance(){
+  document.getElementById('att-date').value=new Date().toISOString().split('T')[0];
+  const snap=await db.ref(DB+'/classes').once('value');
+  const classes=snap.val()||{};
+  const sel=document.getElementById('att-class');
+  sel.innerHTML=Object.entries(classes).map(([k,v])=>`<option value="${v.name}">${v.name}</option>`).join('');
+  if(!sel.innerHTML)sel.innerHTML='<option>반 없음</option>';
+  renderAttendance();
+}
+
+async function renderAttendance(){
+  const cls=document.getElementById('att-class').value;
+  const date=document.getElementById('att-date').value;
+  const snap=await db.ref(DB+'/students').once('value');
+  const students=snap.val()||{};
+  const attSnap=await db.ref(DB+'/attendance/'+date).once('value');
+  const att=attSnap.val()||{};
+
+  const list=Object.entries(students).filter(([k,v])=>v.class===cls);
+  document.getElementById('att-list').innerHTML=list.map(([k,v])=>{
+    const status=att[k]||'none';
+    return `<tr>
+      <td><strong>${v.name}</strong></td>
+      <td>
+        <div class="att-grid">
+          <div class="att-dot ${status==='present'?'att-present':'att-none'}" onclick="setAtt('${k}','present')">출</div>
+          <div class="att-dot ${status==='late'?'att-late':'att-none'}" onclick="setAtt('${k}','late')">지</div>
+          <div class="att-dot ${status==='absent'?'att-absent':'att-none'}" onclick="setAtt('${k}','absent')">결</div>
+        </div>
+      </td>
+      <td><span class="badge ${status==='present'?'badge-green':status==='late'?'badge-yellow':status==='absent'?'badge-red':''}">${status==='present'?'출석':status==='late'?'지각':status==='absent'?'결석':'—'}</span></td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--ink-mute)">해당 반 학생이 없습니다</td></tr>';
+}
+
+let tempAtt={};
+function setAtt(key,status){
+  tempAtt[key]=status;
+  // UI 즉시 반영
+  renderAttendance().then(()=>{
+    // re-apply temp
+    Object.entries(tempAtt).forEach(([k,s])=>{
+      const row=document.querySelector(`[onclick="setAtt('${k}','${s}')"]`);
+      if(row)row.className='att-dot att-'+({present:'present',late:'late',absent:'absent'}[s]||'none');
+    });
+  });
+}
+
+async function saveAttendance(){
+  const date=document.getElementById('att-date').value;
+  if(!date){toast('날짜를 선택해주세요');return}
+  const updates={};
+  Object.entries(tempAtt).forEach(([k,v])=>{updates[k]=v});
+  if(!Object.keys(updates).length){toast('출석 상태를 선택해주세요');return}
+  await db.ref(DB+'/attendance/'+date).update(updates);
+  tempAtt={};
+  toast('출석 저장 완료');
+  renderAttendance();
+}
+
+// ═══ SCHEDULE ═══
+async function renderSchedule(){
+  const snap=await db.ref(DB+'/classes').once('value');
+  const classes=Object.values(snap.val()||{});
+  const days=['월','화','수','목','금'];
+  const times=['15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00'];
+
+  let html='<div class="schedule-header"></div>';
+  days.forEach(d=>{html+=`<div class="schedule-header">${d}</div>`});
+
+  times.forEach(t=>{
+    html+=`<div class="schedule-time">${t}</div>`;
+    days.forEach(d=>{
+      const match=classes.filter(c=>(c.time||'').includes(d)&&(c.time||'').includes(t));
+      html+=`<div class="schedule-cell">${match.map(c=>`<div class="schedule-class">${c.name}<br><span style="opacity:.7;font-size:9px">${c.teacher||''}</span></div>`).join('')}</div>`;
+    });
+  });
+
+  document.getElementById('schedule-grid').innerHTML=html;
+}
+
+// ═══ NOTICES ═══
+async function addNotice(){
+  const title=document.getElementById('n-title').value.trim();
+  const body=document.getElementById('n-body').value.trim();
+  if(!title){toast('제목을 입력해주세요');return}
+  await db.ref(DB+'/notices').push({title,body,createdAt:new Date().toISOString()});
+  document.getElementById('n-title').value='';
+  document.getElementById('n-body').value='';
+  toast('공지 등록 완료');
+  renderNotices();
+}
+
+async function renderNotices(){
+  const snap=await db.ref(DB+'/notices').once('value');
+  const data=snap.val()||{};
+  const list=Object.entries(data).sort((a,b)=>(b[1].createdAt||'').localeCompare(a[1].createdAt||''));
+  document.getElementById('notice-list').innerHTML=list.map(([k,v])=>{
+    const d=v.createdAt?new Date(v.createdAt).toLocaleDateString('ko-KR'):'';
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>${v.title}</strong>
+        <span style="font-size:11px;color:var(--ink-mute)">${d}</span>
+      </div>
+      ${v.body?`<p style="font-size:13px;color:var(--ink-soft);margin-top:6px;white-space:pre-line">${v.body}</p>`:''}
+      <button class="btn btn-danger" style="margin-top:6px" onclick="delNotice('${k}')">삭제</button>
+    </div>`;
+  }).join('')||'<p style="color:var(--ink-mute);font-size:13px">공지가 없습니다</p>';
+}
+
+async function delNotice(key){if(!confirm('삭제?'))return;await db.ref(DB+'/notices/'+key).remove();toast('삭제됨');renderNotices()}
+
+// ═══ DASHBOARD ═══
+async function renderDashboard(){
+  const stuSnap=await db.ref(DB+'/students').once('value');
+  const students=stuSnap.val()||{};
+  const clsSnap=await db.ref(DB+'/classes').once('value');
+  const classes=clsSnap.val()||{};
+  const today=new Date().toISOString().split('T')[0];
+  const attSnap=await db.ref(DB+'/attendance/'+today).once('value');
+  const att=attSnap.val()||{};
+
+  const stuCount=Object.keys(students).length;
+  const attCount=Object.values(att).filter(v=>v==='present'||v==='late').length;
+  const clsCount=Object.keys(classes).length;
+
+  document.getElementById('st-total').textContent=stuCount;
+  document.getElementById('st-attend').textContent=attCount;
+  document.getElementById('st-classes').textContent=clsCount;
+  document.getElementById('st-lessons').textContent=Math.round(clsCount*4.3*new Date().getDate()/30);
+
+  // 최근 등록 학생
+  const recent=Object.values(students).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).slice(0,5);
+  document.getElementById('recent-students').innerHTML=recent.map(s=>{
+    const d=s.createdAt?new Date(s.createdAt).toLocaleDateString('ko-KR'):'—';
+    return `<tr><td>${s.name}</td><td>${s.class||'—'}</td><td>${d}</td></tr>`;
+  }).join('')||'<tr><td colspan="3" style="color:var(--ink-mute)">학생 없음</td></tr>';
+
+  // 오늘 수업
+  const dayNames=['일','월','화','수','목','금','토'];
+  const todayDay=dayNames[new Date().getDay()];
+  const todayClasses=Object.values(classes).filter(c=>(c.time||'').includes(todayDay));
+  document.getElementById('today-classes').innerHTML=todayClasses.length
+    ?todayClasses.map(c=>`<div style="padding:8px 0;border-bottom:1px solid var(--border)"><strong>${c.name}</strong> · ${c.time||''} · ${c.teacher||''}</div>`).join('')
+    :'<p style="color:var(--ink-mute)">오늘 수업이 없습니다</p>';
+}
+
+// Init
+renderDashboard();
+</script>
+</body>
+</html>
